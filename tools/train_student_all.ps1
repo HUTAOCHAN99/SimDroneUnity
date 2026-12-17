@@ -1,4 +1,4 @@
-# train_student_all.ps1 -- latih student vision-based (DAgger): 3 lintasan x 3 seed, berurutan.
+﻿# train_student_all.ps1 -- latih student vision-based (DAgger): 3 lintasan x 3 seed, berurutan.
 # Jalankan dari folder tools, env mlagents aktif:
 #   .\train_student_all.ps1 -Build "E:\...\build\drone_project_TA.exe"
 #   .\train_student_all.ps1 -Build "..." -Tracks 1 -Seeds 1,2     # hanya sebagian
@@ -9,7 +9,7 @@ param(
     [int[]]$Seeds  = @(1, 2, 3)
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 New-Item -ItemType Directory -Force -Path "dagger" | Out-Null
 $timesCsv = "dagger\train_times.csv"
 if (-not (Test-Path $timesCsv)) { "model,track,seed,start,minutes" | Out-File $timesCsv -Encoding ascii }
