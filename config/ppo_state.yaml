@@ -26,7 +26,7 @@ behaviors:
       extrinsic:
         gamma: 0.995                     # DIUBAH dari 0.99: gerbang 0 sekitar 4-5 detik (100+ keputusan) di depan
         strength: 1.0
-    max_steps: 1500000                   # diag17; perpanjang bila GatesPassed masih naik
+    max_steps: 600000                   # diag17; perpanjang bila GatesPassed masih naik
     time_horizon: 256                    # DIUBAH dari 128
     summary_freq: 20000
     checkpoint_interval: 100000
