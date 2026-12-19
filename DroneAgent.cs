@@ -12,6 +12,8 @@
 //  untuk tabrakan dan drag. Semua parameter dinamika HARUS identik untuk agen state dan vision.
 //  Versi thrust + body rate disimpan di DroneAgent_acro_backup.cs.txt (cadangan).
 //
+// Perubahan v16: statistik evaluasi publik untuk HUD (SpeedMS, LapsSuccess, LapsFailed, LastLapTime, BestLapTime, LastEndReason; lihat EvalHUD.cs).
+//   Hanya pencatat, tidak mengubah reward/fisika.
 // Perubahan v15 (persiapan Track 2): (1) spawn kurikulum jarak tidak boleh melewati titik bidik gerbang sebelumnya (dd dibatasi 0,95 x
 //   panjang segmen); (2) field evalLaps: jumlah putaran saat TANPA Python (evaluasi/demo). 0 = tak terbatas (demo), 1 = evaluasi lap time.
 // Perubahan v14 (setelah diag17): diag17 sukses 100% (1000/1000 lap_complete, 9,3 s). Episode berakhir saat putaran selesai, lalu drone
@@ -175,6 +177,42 @@ public class DroneAgent : Agent
     bool gatePending; int pendingIndex; Transform pendingGate; Vector2 pendingHalf;
     string hitObject = "";
 
+    // ===== Statistik evaluasi untuk EvalHUD.cs (hanya mencatat; tidak mempengaruhi reward, fisika, maupun CSV) =====
+    // Dihitung hanya untuk episode start normal (startGate == 0), sama seperti metrik Eval/* di TensorBoard.
+    public float SpeedMS => rb != null ? Vel.magnitude : 0f;     // kecepatan total (m/s)
+    public int EpisodeNumber => episodeCount;
+    public int CurrentLapNumber => lapsCompleted + 1;            // putaran yang sedang diterbangkan
+    public int LapsSuccess { get; private set; }                 // putaran yang berhasil diselesaikan
+    public int LapsFailed { get; private set; }                  // percobaan yang berakhir gagal (tabrakan, stall, gerbang terlewat, dst.)
+    public float LastLapTime { get; private set; } = -1f;        // detik simulasi, -1 = belum ada
+    public float BestLapTime { get; private set; } = -1f;
+    public string LastEndReason { get; private set; } = "-";
+    public float CurrentLapTime => episodeActive ? Time.fixedTime - lapStartTime : 0f;
+    float lapStartTime;
+
+    public void ResetEvalStats()
+    {
+        LapsSuccess = 0; LapsFailed = 0;
+        LastLapTime = -1f; BestLapTime = -1f;
+        LastEndReason = "-";
+    }
+
+    void RecordLap()
+    {
+        if (startGate != 0) return;
+        LapsSuccess++;
+        LastLapTime = Time.fixedTime - lapStartTime;
+        if (BestLapTime < 0f || LastLapTime < BestLapTime) BestLapTime = LastLapTime;
+        lapStartTime = Time.fixedTime;                           // putaran berikutnya (multi-lap)
+    }
+
+    void RecordEnd(bool success, string reason)
+    {
+        if (startGate != 0) return;
+        LastEndReason = reason;
+        if (!success) LapsFailed++;
+    }
+
     // jerk: turunan ke-2 kecepatan, tiap FixedUpdate
     Vector3 prevVel, prevAcc;
     bool hasPrevVel, hasPrevAcc;
@@ -324,6 +362,7 @@ public class DroneAgent : Agent
         gatesPassed = 0; marginSum = 0f; rejectedPass = 0; hitObject = ""; gatePending = false;
         jerkSqSum = 0; jerkCount = 0; hasPrevVel = false; hasPrevAcc = false;
         episodeStartTime = Time.fixedTime;
+        lapStartTime = episodeStartTime;
         prevS = Progress();
         bestS = prevS; stallTimer = 0f;
         ignoreSteps = contactIgnoreSteps;
@@ -693,6 +732,7 @@ public class DroneAgent : Agent
         {
             AddReward(lapBonus);
             lapsCompleted++;
+            RecordLap();
             if (lapsCompleted >= targetLaps) Finish(true, "lap_complete");
             else
             {
@@ -722,6 +762,7 @@ public class DroneAgent : Agent
     {
         if (!episodeActive) return;          // cegah panggilan ganda
         episodeActive = false;
+        RecordEnd(success, reason);
         LogEpisode(success, reason);
         EndEpisode();                        // OnEpisodeBegin dipanggil lagi dan mengaktifkan episode baru
     }
